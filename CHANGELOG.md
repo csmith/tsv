@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.4 - 2026-12-04
+
+- Bump Tailscale version to enable PQC handshakes
+- Dependency updates
+
 ## 1.2.3 - 2026-11-12
 
 - Update to Go 1.27.4
