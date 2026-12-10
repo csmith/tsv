@@ -31,7 +31,8 @@ services:
       
       # Optional wireguard settings:
       WG_PRESHARED_KEY:      # pre-shared key
-      WG_DNS:                # DNS servers (comma-separated, defaults to 9.9.9.9)
+      WG_DNS:                # DNS servers used inside the tunnel (comma-separated, defaults to 9.9.9.9);
+                             # currently only used by the health check, see "DNS" below
       WG_MTU:                # MTU (defaults to 1420)
       WG_ALLOWED_IPS:        # Allowed IP ranges (comma-separated defaults to 0.0.0.0/0,::/0)
       WG_ENDPOINT_PROTOCOLS: # IP protocols to use for the endpoint, in preference
@@ -60,6 +61,25 @@ with Tailscale.
 
 Configure the node as either an exit node or as an app connector (or both) in
 the Tailscale admin console
+
+## DNS
+
+DNS lookups from tailnet clients don't go through the VPN. When a client uses
+tsv as an exit node or app connector, Tailscale sends its lookups to tsv, which
+resolves them from the host's own network using the host's resolver. Only the
+connections themselves go through the VPN. That means whoever runs the host's
+resolver sees the names being looked up, and the answers are chosen for the
+host's location rather than the VPN's.
+
+As an app connector, this only exposes lookups for the routed domains. As an
+exit node, it exposes all of the client's lookups. To avoid that, add a public
+global nameserver in the Tailscale admin console and enable its "Use with exit
+node" setting: clients then keep querying that nameserver while using the exit
+node, and as it's a public address the queries are routed through tsv and the
+VPN.
+
+`WG_DNS` doesn't change any of this: it sets the resolver used inside the
+tunnel, which currently only the health check uses.
 
 ## Provenance
 
