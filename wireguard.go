@@ -235,6 +235,9 @@ func nextEndpoint(endpoints []string, current string) string {
 func (wg *WireGuardClient) checkConnectivity() bool {
 	client := &http.Client{
 		Transport: &http.Transport{
+			// Each check builds its own transport, so a pooled connection would
+			// never be reused and would linger in the tunnel.
+			DisableKeepAlives: true,
 			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 				return wg.tun.DialContext(ctx, network, addr)
 			},
