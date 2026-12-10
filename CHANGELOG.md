@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.2.5 - 2026-12-10
 
 - Fix proxied connections being closed after 5 minutes even when active;
   they now only close after 5 minutes idle
 - Fix health checks leaving connections open through the tunnel
 - `TAILSCALE_CONFIG_DIR` can now be overridden in the Docker image
+- Dependency updates
 
 ## 1.2.4 - 2026-12-04
 
