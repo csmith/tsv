@@ -46,8 +46,7 @@ func ConnectToTailscale(
 		return nil, fmt.Errorf("failed to get LocalClient: %w", err)
 	}
 
-	_, err = lc.EditPrefs(
-		ctx,
+	_, err = lc.EditPrefs(ctx,
 		&ipn.MaskedPrefs{
 			AppConnector: ipn.AppConnectorPrefs{
 				Advertise: true,

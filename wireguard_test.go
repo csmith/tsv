@@ -171,7 +171,9 @@ func TestBuildWireGuardConfig(t *testing.T) {
 				"allowed_ip=0.0.0.0/0",
 				"persistent_keepalive_interval=25",
 			},
-			wantNotContain: []string{"preshared_key="},
+			wantNotContain: []string{
+				"preshared_key=",
+			},
 		},
 		{
 			name:         "valid config with PSK",
@@ -272,16 +274,56 @@ func TestParseEndpointProtocols(t *testing.T) {
 		want    []int
 		wantErr bool
 	}{
-		{name: "empty defaults to v4 then v6", input: "", want: []int{4, 6}},
-		{name: "whitespace only defaults", input: "  ", want: []int{4, 6}},
-		{name: "v4 first", input: "4,6", want: []int{4, 6}},
-		{name: "v6 first", input: "6,4", want: []int{6, 4}},
-		{name: "v4 only", input: "4", want: []int{4}},
-		{name: "v6 only", input: "6", want: []int{6}},
-		{name: "de-duplicates preserving order", input: "6,4,6", want: []int{6, 4}},
-		{name: "trims and skips empties", input: " 4 , , 6 ", want: []int{4, 6}},
-		{name: "invalid protocol", input: "4,5", wantErr: true},
-		{name: "non-numeric", input: "ipv4", wantErr: true},
+		{
+			name:  "empty defaults to v4 then v6",
+			input: "",
+			want:  []int{4, 6},
+		},
+		{
+			name:  "whitespace only defaults",
+			input: "  ",
+			want:  []int{4, 6},
+		},
+		{
+			name:  "v4 first",
+			input: "4,6",
+			want:  []int{4, 6},
+		},
+		{
+			name:  "v6 first",
+			input: "6,4",
+			want:  []int{6, 4},
+		},
+		{
+			name:  "v4 only",
+			input: "4",
+			want:  []int{4},
+		},
+		{
+			name:  "v6 only",
+			input: "6",
+			want:  []int{6},
+		},
+		{
+			name:  "de-duplicates preserving order",
+			input: "6,4,6",
+			want:  []int{6, 4},
+		},
+		{
+			name:  "trims and skips empties",
+			input: " 4 , , 6 ",
+			want:  []int{4, 6},
+		},
+		{
+			name:    "invalid protocol",
+			input:   "4,5",
+			wantErr: true,
+		},
+		{
+			name:    "non-numeric",
+			input:   "ipv4",
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -309,13 +351,44 @@ func TestResolveEndpoints(t *testing.T) {
 		want      []string
 		wantErr   bool
 	}{
-		{name: "literal ipv4", endpoint: "192.168.1.1:51820", want: []string{"192.168.1.1:51820"}},
-		{name: "literal ipv6", endpoint: "[2001:db8::1]:51820", want: []string{"[2001:db8::1]:51820"}},
-		{name: "literal ipv4 excluded by protocols", endpoint: "192.168.1.1:51820", protocols: "6", wantErr: true},
-		{name: "literal ipv6 excluded by protocols", endpoint: "[2001:db8::1]:51820", protocols: "4", wantErr: true},
-		{name: "missing port", endpoint: "192.168.1.1", wantErr: true},
-		{name: "empty endpoint", endpoint: "", wantErr: true},
-		{name: "invalid protocols", endpoint: "192.168.1.1:51820", protocols: "9", wantErr: true},
+		{
+			name:     "literal ipv4",
+			endpoint: "192.168.1.1:51820",
+			want:     []string{"192.168.1.1:51820"},
+		},
+		{
+			name:     "literal ipv6",
+			endpoint: "[2001:db8::1]:51820",
+			want:     []string{"[2001:db8::1]:51820"},
+		},
+		{
+			name:      "literal ipv4 excluded by protocols",
+			endpoint:  "192.168.1.1:51820",
+			protocols: "6",
+			wantErr:   true,
+		},
+		{
+			name:      "literal ipv6 excluded by protocols",
+			endpoint:  "[2001:db8::1]:51820",
+			protocols: "4",
+			wantErr:   true,
+		},
+		{
+			name:     "missing port",
+			endpoint: "192.168.1.1",
+			wantErr:  true,
+		},
+		{
+			name:     "empty endpoint",
+			endpoint: "",
+			wantErr:  true,
+		},
+		{
+			name:      "invalid protocols",
+			endpoint:  "192.168.1.1:51820",
+			protocols: "9",
+			wantErr:   true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -384,11 +457,36 @@ func TestNextEndpoint(t *testing.T) {
 		current   string
 		want      string
 	}{
-		{name: "advances to next", endpoints: pool, current: "a:1", want: "b:1"},
-		{name: "advances from middle", endpoints: pool, current: "b:1", want: "c:1"},
-		{name: "wraps around at end", endpoints: pool, current: "c:1", want: "a:1"},
-		{name: "current not present falls back to first", endpoints: pool, current: "z:1", want: "a:1"},
-		{name: "single endpoint returns itself", endpoints: []string{"a:1"}, current: "a:1", want: "a:1"},
+		{
+			name:      "advances to next",
+			endpoints: pool,
+			current:   "a:1",
+			want:      "b:1",
+		},
+		{
+			name:      "advances from middle",
+			endpoints: pool,
+			current:   "b:1",
+			want:      "c:1",
+		},
+		{
+			name:      "wraps around at end",
+			endpoints: pool,
+			current:   "c:1",
+			want:      "a:1",
+		},
+		{
+			name:      "current not present falls back to first",
+			endpoints: pool,
+			current:   "z:1",
+			want:      "a:1",
+		},
+		{
+			name:      "single endpoint returns itself",
+			endpoints: []string{"a:1"},
+			current:   "a:1",
+			want:      "a:1",
+		},
 	}
 
 	for _, tt := range tests {
