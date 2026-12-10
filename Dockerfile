@@ -13,4 +13,5 @@ COPY --from=build /go/bin/tsv /tsv
 COPY --from=build /notices /notices
 COPY --from=build --chown=65532:65532 /mounts /
 VOLUME /config
-ENTRYPOINT ["/tsv", "--tailscale-config-dir=/config"]
+ENV TAILSCALE_CONFIG_DIR=/config
+ENTRYPOINT ["/tsv"]
