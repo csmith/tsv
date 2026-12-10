@@ -6,8 +6,11 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"sync/atomic"
 	"time"
 )
+
+const idleTimeout = 5 * time.Minute
 
 // Proxy handles proxying connections to WireGuard
 type Proxy struct {
@@ -46,41 +49,52 @@ func (p *Proxy) HandleConnection(clientConn net.Conn, src, dst netip.AddrPort) {
 
 	slog.Debug("Connected to destination via WireGuard", "destination", destAddr, "source", srcAddr)
 
-	if tcpConn, ok := serverConn.(*net.TCPConn); ok {
-		_ = tcpConn.SetKeepAlive(true)
-		_ = tcpConn.SetKeepAlivePeriod(30 * time.Second)
-		_ = tcpConn.SetNoDelay(true)
-	}
 	if setter, ok := clientConn.(interface{ SetNoDelay(noDelay bool) error }); ok {
 		_ = setter.SetNoDelay(true)
 	}
 
-	done := make(chan struct{})
-
-	go func() {
-		if _, err := io.Copy(serverConn, clientConn); err != nil {
-			slog.Debug("Client to server copy error", "destination", destAddr, "source", srcAddr, "error", err)
-		}
-		if closer, ok := serverConn.(interface{ CloseWrite() error }); ok {
-			_ = closer.CloseWrite()
-		}
-	}()
-
-	go func() {
-		defer close(done)
-		if _, err := io.Copy(clientConn, serverConn); err != nil {
-			slog.Debug("Server to client copy error", "destination", destAddr, "source", srcAddr, "error", err)
-		}
-		if closer, ok := clientConn.(interface{ CloseWrite() error }); ok {
-			_ = closer.CloseWrite()
-		}
-	}()
-
-	select {
-	case <-done:
-	case <-time.After(5 * time.Minute):
+	if splice(clientConn, serverConn, idleTimeout) {
 		slog.Debug("Connection idle timeout", "destination", destAddr, "source", srcAddr)
-		_ = clientConn.Close()
-		_ = serverConn.Close()
 	}
+}
+
+// splice copies data between client and server until the server side finishes,
+// or until neither direction has carried any data for the idle timeout, in
+// which case both connections are closed. It reports whether it timed out.
+func splice(client, server net.Conn, idle time.Duration) bool {
+	var timedOut atomic.Bool
+	timer := time.AfterFunc(idle, func() {
+		timedOut.Store(true)
+		_ = client.Close()
+		_ = server.Close()
+	})
+	defer timer.Stop()
+
+	go copyHalf(server, client, timer, idle)
+	copyHalf(client, server, timer, idle)
+
+	return timedOut.Load()
+}
+
+func copyHalf(dst, src net.Conn, timer *time.Timer, idle time.Duration) {
+	if _, err := io.Copy(&activityWriter{w: dst, timer: timer, idle: idle}, src); err != nil {
+		slog.Debug("Copy error", "from", src.RemoteAddr(), "to", dst.RemoteAddr(), "error", err)
+	}
+	if closer, ok := dst.(interface{ CloseWrite() error }); ok {
+		_ = closer.CloseWrite()
+	}
+}
+
+// activityWriter pushes the idle timer back whenever data passes through it.
+type activityWriter struct {
+	w     io.Writer
+	timer *time.Timer
+	idle  time.Duration
+}
+
+func (a *activityWriter) Write(p []byte) (int, error) {
+	a.timer.Reset(a.idle)
+	n, err := a.w.Write(p)
+	a.timer.Reset(a.idle)
+	return n, err
 }
